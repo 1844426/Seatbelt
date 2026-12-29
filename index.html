@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fasten Seatbelt Sign</title>
+  <!-- PeerJS library for cross-device sync -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -106,7 +108,6 @@
       background: #4b5563;
     }
 
-    /* Collapse animation for enable sound button */
     #enable-sound-btn.collapsed {
       display: none;
     }
@@ -129,7 +130,6 @@
       display: block;
     }
 
-    /* Dimmed (OFF) state */
     .belt-part {
       fill: #4b473a;
       transition: fill 0.15s ease, filter 0.15s ease;
@@ -140,7 +140,6 @@
       transition: fill 0.15s ease, filter 0.15s ease;
     }
 
-    /* Lit (ON) state */
     .sign-panel.on .belt-part {
       fill: #ffcc33;
       filter: url(#glow-yellow);
@@ -175,13 +174,6 @@
       border-color: #b45309;
       box-shadow: 0 10px 36px rgba(245, 158, 11, 0.55);
     }
-
-    .note {
-      font-size: 0.9rem;
-      color: #9ca3af;
-      max-width: 460px;
-      line-height: 1.4;
-    }
   </style>
 </head>
 <body>
@@ -189,10 +181,9 @@
   <!-- SCREEN 1: CHOOSE SCREEN -->
   <div id="choose-screen" class="screen active">
     <h1>Choose Screen</h1>
-    <p class="note">Open this page in two tabs (or windows). Set one as the <strong>Fasten Seatbelt</strong> sign and the other as the <strong>Controller</strong>.</p>
     <div class="btn-group">
-      <button class="btn-primary" onclick="openScreen('sign-screen')">Fasten Seatbelt</button>
-      <button class="btn-secondary" onclick="openScreen('controller-screen')">Controller</button>
+      <button class="btn-primary" onclick="startSignScreen()">Fasten Seatbelt</button>
+      <button class="btn-secondary" onclick="startControllerScreen()">Controller</button>
     </div>
   </div>
 
@@ -242,13 +233,41 @@
   </div>
 
   <script>
-    const channel = new BroadcastChannel('fasten_seatbelt_channel');
+    // Unique shared ID so both devices find each other automatically.
+    // Tip: Change this string if you want a private room of your own!
+    const SIGN_PEER_ID = 'fasten-seatbelt-sign-live-2026';
+
     let isSeatbeltOn = false;
     let audioCtx = null;
+    let peer = null;
+    let conn = null;
 
     function openScreen(id) {
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
       document.getElementById(id).classList.add('active');
+    }
+
+    function startSignScreen() {
+      openScreen('sign-screen');
+      peer = new Peer(SIGN_PEER_ID);
+
+      peer.on('connection', (incomingConn) => {
+        conn = incomingConn;
+        conn.on('data', (data) => {
+          if (data && data.type === 'SET_SEATBELT') {
+            updateUI(data.state, true);
+          }
+        });
+      });
+    }
+
+    function startControllerScreen() {
+      openScreen('controller-screen');
+      peer = new Peer();
+
+      peer.on('open', () => {
+        conn = peer.connect(SIGN_PEER_ID);
+      });
     }
 
     function enableAudio() {
@@ -258,13 +277,11 @@
       if (audioCtx.state === 'suspended') {
         audioCtx.resume();
       }
-      // Collapse button and expand the sign panel to fill the empty space
       document.getElementById('enable-sound-btn').classList.add('collapsed');
       document.getElementById('sign-screen').classList.add('expanded');
       playDing();
     }
 
-    // Classic airplane cabin "ding" chime
     function playDing() {
       try {
         if (!audioCtx) {
@@ -278,7 +295,7 @@
         const gain = audioCtx.createGain();
 
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(660, now); // Cabin chime E5
+        osc.frequency.setValueAtTime(660, now);
 
         gain.gain.setValueAtTime(0.001, now);
         gain.gain.exponentialRampToValueAtTime(0.6, now + 0.02);
@@ -314,14 +331,16 @@
     function toggleSeatbelt() {
       const nextState = !isSeatbeltOn;
       updateUI(nextState, false);
-      channel.postMessage({ type: 'SET_SEATBELT', state: nextState });
-    }
-
-    channel.onmessage = (event) => {
-      if (event.data && event.data.type === 'SET_SEATBELT') {
-        updateUI(event.data.state, true);
+      if (conn && conn.open) {
+        conn.send({ type: 'SET_SEATBELT', state: nextState });
+      } else if (peer) {
+        // Reconnect and send if connection dropped
+        conn = peer.connect(SIGN_PEER_ID);
+        conn.on('open', () => {
+          conn.send({ type: 'SET_SEATBELT', state: nextState });
+        });
       }
-    };
+    }
   </script>
 </body>
 </html>
