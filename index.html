@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fasten Seatbelt Sign</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: #1a2026;
+      color: #f3f4f6;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      width: 100%;
+      max-width: 720px;
+      gap: 24px;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* Fullscreen expansion mode once ding is enabled */
+    #sign-screen.expanded {
+      max-width: 100%;
+      height: calc(100vh - 40px);
+      gap: 12px;
+    }
+
+    #sign-screen.expanded .sign-panel {
+      max-width: 100%;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+    }
+
+    #sign-screen.expanded .seatbelt-svg {
+      max-height: 100%;
+      max-width: 100%;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      justify-content: center;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 12px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      padding: 16px 32px;
+      transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.2s ease, opacity 0.25s ease;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    .btn-primary {
+      background: #f59e0b;
+      color: #111827;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-secondary {
+      background: #374151;
+      color: #f9fafb;
+    }
+
+    .btn-secondary:hover {
+      background: #4b5563;
+    }
+
+    /* Collapse animation for enable sound button */
+    #enable-sound-btn.collapsed {
+      display: none;
+    }
+
+    /* Seatbelt Sign Panel */
+    .sign-panel {
+      width: 100%;
+      max-width: 640px;
+      background: radial-gradient(circle at center, #3b444c 0%, #262d34 100%);
+      border-radius: 20px;
+      padding: 50px 30px;
+      box-shadow: inset 0 2px 18px rgba(0, 0, 0, 0.7), 0 12px 32px rgba(0, 0, 0, 0.5);
+      border: 3px solid #111519;
+      transition: all 0.3s ease;
+    }
+
+    .seatbelt-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Dimmed (OFF) state */
+    .belt-part {
+      fill: #4b473a;
+      transition: fill 0.15s ease, filter 0.15s ease;
+    }
+
+    .arrow-part {
+      fill: #4e2d2d;
+      transition: fill 0.15s ease, filter 0.15s ease;
+    }
+
+    /* Lit (ON) state */
+    .sign-panel.on .belt-part {
+      fill: #ffcc33;
+      filter: url(#glow-yellow);
+    }
+
+    .sign-panel.on .arrow-part {
+      fill: #ff2a2a;
+      filter: url(#glow-red);
+    }
+
+    /* Big Controller Button */
+    .trigger-btn {
+      width: 240px;
+      height: 240px;
+      border-radius: 50%;
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 1.3rem;
+      font-weight: 700;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(220, 38, 38, 0.45);
+      border: 6px solid #7f1d1d;
+    }
+
+    .trigger-btn:hover {
+      background: #ef4444;
+    }
+
+    .trigger-btn.on {
+      background: #f59e0b;
+      color: #111827;
+      border-color: #b45309;
+      box-shadow: 0 10px 36px rgba(245, 158, 11, 0.55);
+    }
+
+    .note {
+      font-size: 0.9rem;
+      color: #9ca3af;
+      max-width: 460px;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SCREEN 1: CHOOSE SCREEN -->
+  <div id="choose-screen" class="screen active">
+    <h1>Choose Screen</h1>
+    <p class="note">Open this page in two tabs (or windows). Set one as the <strong>Fasten Seatbelt</strong> sign and the other as the <strong>Controller</strong>.</p>
+    <div class="btn-group">
+      <button class="btn-primary" onclick="openScreen('sign-screen')">Fasten Seatbelt</button>
+      <button class="btn-secondary" onclick="openScreen('controller-screen')">Controller</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: FASTEN SEATBELT SIGN -->
+  <div id="sign-screen" class="screen">
+    <div id="sign-panel" class="sign-panel">
+      <svg class="seatbelt-svg" viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="glow-yellow" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="8" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          <filter id="glow-red" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="9" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        <!-- Left Buckle Strap & Housing -->
+        <path class="belt-part" d="M 35 128 L 78 128 C 98 128 106 82 128 82 L 152 82 L 152 146 L 128 146 C 110 146 104 166 84 166 L 35 166 Z" />
+        <path class="belt-part" fill-rule="evenodd" d="M 148 64 Q 148 54 158 54 L 240 54 Q 250 54 250 64 L 250 156 Q 250 166 240 166 L 158 166 Q 148 166 148 156 Z M 176 80 L 176 140 L 224 140 L 224 80 Z" />
+
+        <!-- Center Red Arrow (pointing left) -->
+        <path class="arrow-part" d="M 262 110 Q 256 110 260 104 L 302 60 Q 309 52 315 58 Q 321 64 314 72 L 296 92 L 368 92 Q 382 92 382 110 Q 382 128 368 128 L 296 128 L 314 148 Q 321 156 315 162 Q 309 168 302 160 L 260 116 Q 256 110 262 110 Z" />
+
+        <!-- Right Tongue & Strap -->
+        <path class="belt-part" fill-rule="evenodd" d="M 398 72 Q 398 62 408 62 L 456 62 L 456 158 L 408 158 Q 398 158 398 148 Z M 418 86 L 418 134 L 440 134 L 440 86 Z" />
+        <path class="belt-part" d="M 454 84 L 478 84 C 500 84 508 128 528 128 L 568 128 L 568 166 L 520 166 C 498 166 492 146 474 146 L 454 146 Z" />
+      </svg>
+    </div>
+
+    <button class="btn-secondary" id="enable-sound-btn" onclick="enableAudio()">Tap to Enable Ding Sound</button>
+  </div>
+
+  <!-- SCREEN 3: CONTROLLER -->
+  <div id="controller-screen" class="screen">
+    <h1>Seatbelt Controller</h1>
+    <button id="trigger-btn" class="trigger-btn" onclick="toggleSeatbelt()">
+      Trigger seatbelt button
+    </button>
+  </div>
+
+  <script>
+    const channel = new BroadcastChannel('fasten_seatbelt_channel');
+    let isSeatbeltOn = false;
+    let audioCtx = null;
+
+    function openScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function enableAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      // Collapse button and expand the sign panel to fill the empty space
+      document.getElementById('enable-sound-btn').classList.add('collapsed');
+      document.getElementById('sign-screen').classList.add('expanded');
+      playDing();
+    }
+
+    // Classic airplane cabin "ding" chime
+    function playDing() {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, now); // Cabin chime E5
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.6, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 1.5);
+      } catch (e) {
+        console.log('Audio blocked until user interacts with the page.');
+      }
+    }
+
+    function updateUI(on, withSound = false) {
+      isSeatbeltOn = on;
+      const panel = document.getElementById('sign-panel');
+      const ctrlBtn = document.getElementById('trigger-btn');
+
+      if (on) {
+        panel.classList.add('on');
+        ctrlBtn.classList.add('on');
+      } else {
+        panel.classList.remove('on');
+        ctrlBtn.classList.remove('on');
+      }
+
+      if (withSound && document.getElementById('sign-screen').classList.contains('active')) {
+        playDing();
+      }
+    }
+
+    function toggleSeatbelt() {
+      const nextState = !isSeatbeltOn;
+      updateUI(nextState, false);
+      channel.postMessage({ type: 'SET_SEATBELT', state: nextState });
+    }
+
+    channel.onmessage = (event) => {
+      if (event.data && event.data.type === 'SET_SEATBELT') {
+        updateUI(event.data.state, true);
+      }
+    };
+  </script>
+</body>
+</html>
