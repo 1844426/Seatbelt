@@ -4,8 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fasten Seatbelt Sign</title>
-  <!-- PeerJS library for cross-device sync -->
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -233,14 +231,13 @@
   </div>
 
   <script>
-    // Unique shared ID so both devices find each other automatically.
-    // Tip: Change this string if you want a private room of your own!
-    const SIGN_PEER_ID = 'fasten-seatbelt-sign-live-2026';
+    // Unique topic name for ntfy.sh (feel free to change the end to anything unique)
+    const TOPIC = 'fasten-seatbelt-sign-channel-8942';
+    const EVENT_URL = `https://ntfy.sh/${TOPIC}/sse`;
+    const POST_URL = `https://ntfy.sh/${TOPIC}`;
 
     let isSeatbeltOn = false;
     let audioCtx = null;
-    let peer = null;
-    let conn = null;
 
     function openScreen(id) {
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -249,25 +246,25 @@
 
     function startSignScreen() {
       openScreen('sign-screen');
-      peer = new Peer(SIGN_PEER_ID);
 
-      peer.on('connection', (incomingConn) => {
-        conn = incomingConn;
-        conn.on('data', (data) => {
-          if (data && data.type === 'SET_SEATBELT') {
-            updateUI(data.state, true);
+      // Listen in real time using Server-Sent Events
+      const es = new EventSource(EVENT_URL);
+      es.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.message === 'ON') {
+            updateUI(true, true);
+          } else if (data.message === 'OFF') {
+            updateUI(false, true);
           }
-        });
-      });
+        } catch (e) {
+          console.error(e);
+        }
+      };
     }
 
     function startControllerScreen() {
       openScreen('controller-screen');
-      peer = new Peer();
-
-      peer.on('open', () => {
-        conn = peer.connect(SIGN_PEER_ID);
-      });
     }
 
     function enableAudio() {
@@ -328,17 +325,16 @@
       }
     }
 
-    function toggleSeatbelt() {
+    async function toggleSeatbelt() {
       const nextState = !isSeatbeltOn;
       updateUI(nextState, false);
-      if (conn && conn.open) {
-        conn.send({ type: 'SET_SEATBELT', state: nextState });
-      } else if (peer) {
-        // Reconnect and send if connection dropped
-        conn = peer.connect(SIGN_PEER_ID);
-        conn.on('open', () => {
-          conn.send({ type: 'SET_SEATBELT', state: nextState });
+      try {
+        await fetch(POST_URL, {
+          method: 'POST',
+          body: nextState ? 'ON' : 'OFF'
         });
+      } catch (e) {
+        console.error('Failed to send signal:', e);
       }
     }
   </script>
