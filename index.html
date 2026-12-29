@@ -37,7 +37,6 @@
       display: flex;
     }
 
-    /* Fullscreen expansion mode once ding is enabled */
     #sign-screen.expanded {
       max-width: 100%;
       height: calc(100vh - 40px);
@@ -110,7 +109,6 @@
       display: none;
     }
 
-    /* Seatbelt Sign Panel */
     .sign-panel {
       width: 100%;
       max-width: 640px;
@@ -148,7 +146,6 @@
       filter: url(#glow-red);
     }
 
-    /* Big Controller Button */
     .trigger-btn {
       width: 240px;
       height: 240px;
@@ -176,7 +173,6 @@
 </head>
 <body>
 
-  <!-- SCREEN 1: CHOOSE SCREEN -->
   <div id="choose-screen" class="screen active">
     <h1>Choose Screen</h1>
     <div class="btn-group">
@@ -185,7 +181,6 @@
     </div>
   </div>
 
-  <!-- SCREEN 2: FASTEN SEATBELT SIGN -->
   <div id="sign-screen" class="screen">
     <div id="sign-panel" class="sign-panel">
       <svg class="seatbelt-svg" viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">
@@ -206,14 +201,9 @@
           </filter>
         </defs>
 
-        <!-- Left Buckle Strap & Housing -->
         <path class="belt-part" d="M 35 128 L 78 128 C 98 128 106 82 128 82 L 152 82 L 152 146 L 128 146 C 110 146 104 166 84 166 L 35 166 Z" />
         <path class="belt-part" fill-rule="evenodd" d="M 148 64 Q 148 54 158 54 L 240 54 Q 250 54 250 64 L 250 156 Q 250 166 240 166 L 158 166 Q 148 166 148 156 Z M 176 80 L 176 140 L 224 140 L 224 80 Z" />
-
-        <!-- Center Red Arrow (pointing left) -->
         <path class="arrow-part" d="M 262 110 Q 256 110 260 104 L 302 60 Q 309 52 315 58 Q 321 64 314 72 L 296 92 L 368 92 Q 382 92 382 110 Q 382 128 368 128 L 296 128 L 314 148 Q 321 156 315 162 Q 309 168 302 160 L 260 116 Q 256 110 262 110 Z" />
-
-        <!-- Right Tongue & Strap -->
         <path class="belt-part" fill-rule="evenodd" d="M 398 72 Q 398 62 408 62 L 456 62 L 456 158 L 408 158 Q 398 158 398 148 Z M 418 86 L 418 134 L 440 134 L 440 86 Z" />
         <path class="belt-part" d="M 454 84 L 478 84 C 500 84 508 128 528 128 L 568 128 L 568 166 L 520 166 C 498 166 492 146 474 146 L 454 146 Z" />
       </svg>
@@ -222,7 +212,6 @@
     <button class="btn-secondary" id="enable-sound-btn" onclick="enableAudio()">Tap to Enable Ding Sound</button>
   </div>
 
-  <!-- SCREEN 3: CONTROLLER -->
   <div id="controller-screen" class="screen">
     <h1>Seatbelt Controller</h1>
     <button id="trigger-btn" class="trigger-btn" onclick="toggleSeatbelt()">
@@ -231,36 +220,52 @@
   </div>
 
   <script>
-    // Unique topic name for ntfy.sh (feel free to change the end to anything unique)
     const TOPIC = 'fasten-seatbelt-sign-channel-8942';
-    const EVENT_URL = `https://ntfy.sh/${TOPIC}/sse`;
     const POST_URL = `https://ntfy.sh/${TOPIC}`;
+    const POLL_URL = `https://ntfy.sh/${TOPIC}/json?poll=1&since=10s`;
 
     let isSeatbeltOn = false;
     let audioCtx = null;
+    let lastSeenId = null;
+    let pollTimer = null;
 
     function openScreen(id) {
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
       document.getElementById(id).classList.add('active');
     }
 
+    function applyIncomingMessage(msg) {
+      if (!msg || !msg.id || msg.id === lastSeenId) return;
+      lastSeenId = msg.id;
+      if (msg.message === 'ON') {
+        updateUI(true, true);
+      } else if (msg.message === 'OFF') {
+        updateUI(false, true);
+      }
+    }
+
+    async function pollMessages() {
+      try {
+        const res = await fetch(POLL_URL, { cache: 'no-store' });
+        if (!res.ok) return;
+        const text = await res.text();
+        const lines = text.trim().split('\n').filter(Boolean);
+        for (const line of lines) {
+          const parsed = JSON.parse(line);
+          if (parsed.event === 'message') {
+            applyIncomingMessage(parsed);
+          }
+        }
+      } catch (e) {
+        console.error('Poll error:', e);
+      }
+    }
+
     function startSignScreen() {
       openScreen('sign-screen');
-
-      // Listen in real time using Server-Sent Events
-      const es = new EventSource(EVENT_URL);
-      es.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data);
-          if (data.message === 'ON') {
-            updateUI(true, true);
-          } else if (data.message === 'OFF') {
-            updateUI(false, true);
-          }
-        } catch (e) {
-          console.error(e);
-        }
-      };
+      if (pollTimer) clearInterval(pollTimer);
+      pollMessages();
+      pollTimer = setInterval(pollMessages, 1000);
     }
 
     function startControllerScreen() {
