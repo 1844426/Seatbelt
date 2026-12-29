@@ -176,8 +176,8 @@
   <div id="choose-screen" class="screen active">
     <h1>Choose Screen</h1>
     <div class="btn-group">
-      <button class="btn-primary" onclick="startSignScreen()">Fasten Seatbelt</button>
-      <button class="btn-secondary" onclick="startControllerScreen()">Controller</button>
+      <button id="choose-sign-btn" class="btn-primary">Fasten Seatbelt</button>
+      <button id="choose-controller-btn" class="btn-secondary">Controller</button>
     </div>
   </div>
 
@@ -209,79 +209,43 @@
       </svg>
     </div>
 
-    <button class="btn-secondary" id="enable-sound-btn" onclick="enableAudio()">Tap to Enable Ding Sound</button>
+    <button class="btn-secondary" id="enable-sound-btn">Tap to Enable Ding Sound</button>
   </div>
 
   <div id="controller-screen" class="screen">
     <h1>Seatbelt Controller</h1>
-    <button id="trigger-btn" class="trigger-btn" onclick="toggleSeatbelt()">
+    <button id="trigger-btn" class="trigger-btn">
       Trigger seatbelt button
     </button>
   </div>
 
-  <script>
-    const TOPIC = 'fasten-seatbelt-sign-channel-8942';
-    const POST_URL = `https://ntfy.sh/${TOPIC}`;
-    const POLL_URL = `https://ntfy.sh/${TOPIC}/json?poll=1&since=10s`;
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js';
+    import { getDatabase, ref, set, onValue } from 'https://www.gstatic.com/firebasejs/12.7.0/firebase-database.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBDpyTvMHfQ-wKAt6tkX7jGUnVtJ43qQcQ",
+      authDomain: "aayan-9f701.firebaseapp.com",
+      databaseURL: "https://aayan-9f701-default-rtdb.firebaseio.com",
+      projectId: "aayan-9f701",
+      storageBucket: "aayan-9f701.firebasestorage.app",
+      messagingSenderId: "252729480466",
+      appId: "1:252729480466:web:346759f5860f6107938fcb",
+      measurementId: "G-23KN4DDC1G"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const seatbeltRef = ref(db, 'seatbelt/active');
 
     let isSeatbeltOn = false;
     let audioCtx = null;
-    let lastSeenId = null;
-    let pollTimer = null;
+    let isSignMode = false;
+    let hasReceivedInitialValue = false;
 
     function openScreen(id) {
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
       document.getElementById(id).classList.add('active');
-    }
-
-    function applyIncomingMessage(msg) {
-      if (!msg || !msg.id || msg.id === lastSeenId) return;
-      lastSeenId = msg.id;
-      if (msg.message === 'ON') {
-        updateUI(true, true);
-      } else if (msg.message === 'OFF') {
-        updateUI(false, true);
-      }
-    }
-
-    async function pollMessages() {
-      try {
-        const res = await fetch(POLL_URL, { cache: 'no-store' });
-        if (!res.ok) return;
-        const text = await res.text();
-        const lines = text.trim().split('\n').filter(Boolean);
-        for (const line of lines) {
-          const parsed = JSON.parse(line);
-          if (parsed.event === 'message') {
-            applyIncomingMessage(parsed);
-          }
-        }
-      } catch (e) {
-        console.error('Poll error:', e);
-      }
-    }
-
-    function startSignScreen() {
-      openScreen('sign-screen');
-      if (pollTimer) clearInterval(pollTimer);
-      pollMessages();
-      pollTimer = setInterval(pollMessages, 1000);
-    }
-
-    function startControllerScreen() {
-      openScreen('controller-screen');
-    }
-
-    function enableAudio() {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
-      document.getElementById('enable-sound-btn').classList.add('collapsed');
-      document.getElementById('sign-screen').classList.add('expanded');
-      playDing();
     }
 
     function playDing() {
@@ -308,40 +272,74 @@
         osc.start(now);
         osc.stop(now + 1.5);
       } catch (e) {
-        console.log('Audio blocked until user interacts with the page.');
+        console.error('Audio error:', e);
       }
     }
 
-    function updateUI(on, withSound = false) {
-      isSeatbeltOn = on;
+    function updateUI(on, shouldDing) {
+      isSeatbeltOn = Boolean(on);
       const panel = document.getElementById('sign-panel');
       const ctrlBtn = document.getElementById('trigger-btn');
 
-      if (on) {
-        panel.classList.add('on');
-        ctrlBtn.classList.add('on');
-      } else {
-        panel.classList.remove('on');
-        ctrlBtn.classList.remove('on');
-      }
+      panel.classList.toggle('on', isSeatbeltOn);
+      ctrlBtn.classList.toggle('on', isSeatbeltOn);
 
-      if (withSound && document.getElementById('sign-screen').classList.contains('active')) {
+      if (shouldDing && isSignMode) {
         playDing();
       }
     }
 
-    async function toggleSeatbelt() {
+    document.getElementById('choose-sign-btn').addEventListener('click', () => {
+      isSignMode = true;
+      hasReceivedInitialValue = false;
+      openScreen('sign-screen');
+
+      onValue(seatbeltRef, (snapshot) => {
+        const nextVal = Boolean(snapshot.val());
+        const playSoundNow = hasReceivedInitialValue;
+        hasReceivedInitialValue = true;
+        updateUI(nextVal, playSoundNow);
+      });
+    });
+
+    document.getElementById('choose-controller-btn').addEventListener('click', () => {
+      isSignMode = false;
+      openScreen('controller-screen');
+
+      onValue(seatbeltRef, (snapshot) => {
+        updateUI(Boolean(snapshot.val()), false);
+      });
+    });
+
+    document.getElementById('enable-sound-btn').addEventListener('click', () => {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      document.getElementById('enable-sound-btn').classList.add('collapsed');
+      document.getElementById('sign-screen').classList.add('expanded');
+      playDing();
+    });
+
+    document.getElementById('trigger-btn').addEventListener('click', async () => {
       const nextState = !isSeatbeltOn;
       updateUI(nextState, false);
       try {
-        await fetch(POST_URL, {
-          method: 'POST',
-          body: nextState ? 'ON' : 'OFF'
-        });
+        await set(seatbeltRef, nextState);
       } catch (e) {
-        console.error('Failed to send signal:', e);
+        console.error('Failed to update Firebase:', e);
       }
-    }
+    });
   </script>
 </body>
 </html>
+```[cite: 1, 5, 6]
+
+### What to watch for when testing
+* Commit this to your repository and wait for the GitHub Pages build to finish before refreshing both devices[cite: 1].
+* If pressing the trigger button does not change `seatbelt/active` in the **Data** tab, check the **Rules** tab next to **Data** in Firebase—test mode rules expire after a set window unless updated[cite: 6].
+* On the sign device, tap **Fasten Seatbelt** and then **Tap to Enable Ding Sound** so browser audio playback is unlocked[cite: 1].
+
+How does it behave once you deploy and test between the two devices?
